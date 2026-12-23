@@ -29,7 +29,7 @@ func NewMonitor() CoreTool {
 	})
 }
 
-func runMonitor(_ context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+func runMonitor(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
 	var in struct {
 		Command     string `json:"command"`
 		Description string `json:"description"`
@@ -43,7 +43,7 @@ func runMonitor(_ context.Context, input json.RawMessage, tc *ToolContext) (Resu
 	if tc == nil || tc.Tasks == nil {
 		return Errorf("Error: background tasks are not enabled"), nil
 	}
-	t, err := tc.Tasks.Spawn(SpawnSpec{
+	t, err := tc.Tasks.SpawnContext(ctx, SpawnSpec{
 		Command:     in.Command,
 		Description: in.Description,
 		Kind:        KindMonitor,

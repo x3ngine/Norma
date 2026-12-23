@@ -45,6 +45,12 @@ for ev, err := range sess.Prompt(ctx, "Add a /health endpoint and run the tests.
 }
 ```
 
+## Supervising child processes
+
+Hosts can attach a launcher to the context passed to a session or an MCP stdio client with `tool.WithCommandStarter(ctx, start)`. The callback receives the invocation context and a configured `*exec.Cmd`. It can attach the command to an OS job or process group, then call `cmd.Start()`. To reject a launch, return an error without leaving a process running. Norma handles output and calls `Wait`.
+
+This hook covers Bash, background tasks, monitors, interactive shell sessions, ripgrep searches and stdio MCP servers. Use `Manager.SpawnContext` for direct launches with the same hook. Background commands remain tied to the manager's lifetime. Without a hook, commands start normally.
+
 ## CLI demo
 
 ```bash

@@ -287,7 +287,7 @@ func (m *Manager) session(id string) (*ptySession, bool) {
 }
 
 // openSession starts an interactive program in a fresh PTY and begins its read loop.
-func (m *Manager) openSession(command, workDir string, env []string, rows, cols int, mode string, prompt *regexp.Regexp) (*ptySession, error) {
+func (m *Manager) openSession(ctx context.Context, command, workDir string, env []string, rows, cols int, mode string, prompt *regexp.Regexp) (*ptySession, error) {
 	if !ptySupported() {
 		return nil, fmt.Errorf("交互式 shell(PTY) 在当前平台不支持")
 	}
@@ -304,7 +304,7 @@ func (m *Manager) openSession(command, workDir string, env []string, rows, cols 
 	if e := withEnv(env); e != nil {
 		cmd.Env = e
 	}
-	ptmx, err := startPTY(cmd, rows, cols)
+	ptmx, err := startPTY(ctx, cmd, rows, cols)
 	if err != nil {
 		return nil, err
 	}

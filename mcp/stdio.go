@@ -5,17 +5,23 @@ import (
 	"io"
 	"os"
 	"os/exec"
+
+	"github.com/x3ngine/Norma/tool"
 )
 
 // stdioCloser shuts down a spawned MCP server process and its pipes.
 type stdioCloser struct {
-	cmd   *exec.Cmd
-	stdin io.Closer
+	cmd    *exec.Cmd
+	stdin  io.Closer
+	stdout io.Closer
 }
 
 func (s *stdioCloser) Close() error {
 	if s.stdin != nil {
 		s.stdin.Close()
+	}
+	if s.stdout != nil {
+		_ = s.stdout.Close()
 	}
 	if s.cmd != nil && s.cmd.Process != nil {
 		_ = s.cmd.Process.Kill()
@@ -37,21 +43,33 @@ func NewStdioClient(ctx context.Context, server, command string, env map[string]
 			cmd.Env = append(cmd.Env, k+"="+v)
 		}
 	}
-	stdin, err := cmd.StdinPipe()
+	childIn, stdin, err := os.Pipe()
 	if err != nil {
 		return nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
+
+	stdout, childOut, err := os.Pipe()
 	if err != nil {
+		_ = childIn.Close()
+		_ = stdin.Close()
 		return nil, err
 	}
-	if err := cmd.Start(); err != nil {
+
+	// A host may reject the command before exec.Cmd.Start runs. Own both
+	// ends explicitly so rejecting a launch never leaks pipe descriptors.
+	cmd.Stdin, cmd.Stdout = childIn, childOut
+	err = tool.StartCommand(ctx, cmd)
+	_ = childIn.Close()
+	_ = childOut.Close()
+	if err != nil {
+		_ = stdin.Close()
+		_ = stdout.Close()
 		return nil, err
 	}
 	c := &Client{
 		server: server,
 		conn:   newConn(stdout, stdin),
-		closer: &stdioCloser{cmd: cmd, stdin: stdin},
+		closer: &stdioCloser{cmd: cmd, stdin: stdin, stdout: stdout},
 	}
 	if err := c.initialize(ctx); err != nil {
 		c.Close()

@@ -212,6 +212,12 @@ func cleanStaleSessions(base, current string) {
 // to a file; a watch goroutine records the exit status and (if backgrounded) a
 // completion notification.
 func (m *Manager) Spawn(spec SpawnSpec) (*Task, error) {
+	return m.SpawnContext(context.Background(), spec)
+}
+
+// SpawnContext is like Spawn and passes ctx to the command starter.
+// The session manager still controls the lifetime of the command.
+func (m *Manager) SpawnContext(ctx context.Context, spec SpawnSpec) (*Task, error) {
 	m.mu.Lock()
 	m.seq++
 	id := fmt.Sprintf("task_%d", m.seq)
@@ -237,7 +243,7 @@ func (m *Manager) Spawn(spec SpawnSpec) (*Task, error) {
 	cmd.Stderr = f
 	setDetached(cmd)
 
-	if err := cmd.Start(); err != nil {
+	if err := StartCommand(ctx, cmd); err != nil {
 		_ = f.Close()
 		_ = os.Remove(outPath)
 		return nil, err
@@ -384,7 +390,7 @@ func (m *Manager) Forget(id string) {
 // keeps running and the caller decides whether to background or kill it. A
 // cancelled ctx kills the task and returns ctx.Err().
 func (m *Manager) RunForeground(ctx context.Context, spec SpawnSpec, timeout time.Duration) (t *Task, finished bool, output string, err error) {
-	t, err = m.Spawn(spec)
+	t, err = m.SpawnContext(ctx, spec)
 	if err != nil {
 		return nil, false, "", err
 	}

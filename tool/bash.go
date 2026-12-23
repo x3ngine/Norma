@@ -105,7 +105,7 @@ func runBashManaged(ctx context.Context, tc *ToolContext, command string, timeou
 	spec := SpawnSpec{Command: command, Kind: KindBash, WorkingDir: tc.WorkingDir, Description: short(command), Env: tc.Env}
 
 	if explicitBG {
-		t, err := tc.Tasks.Spawn(spec)
+		t, err := tc.Tasks.SpawnContext(ctx, spec)
 		if err != nil {
 			return Errorf("Error: failed to start background command: " + err.Error()), nil
 		}
@@ -167,7 +167,10 @@ func runBashSync(ctx context.Context, tc *ToolContext, command string, timeout t
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
-	err := cmd.Run()
+	err := StartCommand(cctx, cmd)
+	if err == nil {
+		err = cmd.Wait()
+	}
 
 	out := Capture(tc, buf.String())
 	if cctx.Err() == context.DeadlineExceeded {
